@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MirAI — Zeki Offline Chatbot</title>
+<style>
+body {margin:0;font-family:Arial,sans-serif;background:#0f1724;color:#e6eef8;display:flex;justify-content:center;padding:10px;}
+.container {max-width:600px;width:100%;background:#0b1220;border-radius:12px;padding:16px;display:flex;flex-direction:column;height:90vh;}
+header h1 {margin:0 0 10px 0;text-align:center;}
+.conversation {flex:1;background:#1f2937;padding:12px;border-radius:10px;overflow-y:auto;margin-bottom:10px;display:flex;flex-direction:column;gap:6px;}
+.msg {max-width:70%;padding:10px 14px;border-radius:12px;font-size:14px;line-height:1.4;word-wrap:break-word;}
+.msg.bot {background:#1f2937;align-self:flex-start;}
+.msg.user {background:#0b84d8;align-self:flex-end;color:#fff;}
+.controls {display:flex;gap:8px;}
+textarea {flex:1;border-radius:8px;padding:10px;border:1px solid #444;background:#0b1220;color:#e6eef8;resize:vertical;font-size:14px;}
+button {padding:6px 12px;border:none;border-radius:6px;background:#2b8eff;color:#fff;cursor:pointer;font-size:14px;}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>MirAI — Zeki Offline Chatbot</h1>
+<p style="text-align:center;font-size:12px;color:#888;">Düzgün ve mantıklı cevaplar verir</p>
+</header>
+<div class="conversation" id="conv"></div>
+<div class="controls">
+<textarea id="input" placeholder="Bir şey yaz..."></textarea>
+<button id="send">Gönder</button>
+</div>
+</div>
+
+<script>
+const convEl = document.getElementById('conv');
+const inputEl = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+
+let name = localStorage.getItem('mirai_name') || '';
+let conversation = JSON.parse(localStorage.getItem('mirai_conv') || 'null') || [
+  {from:'bot', text:'Selam! Ben MirAI. Mantıklı ve düzgün cevaplar veren bir botum. Yaz bir şey.'}
+];
+
+function persist() {
+  localStorage.setItem('mirai_conv', JSON.stringify(conversation));
+  if(name) localStorage.setItem('mirai_name', name);
+}
+
+function renderConversation() {
+  convEl.innerHTML = '';
+  conversation.forEach(m => {
+    const d = document.createElement('div');
+    d.className = 'msg ' + (m.from === 'bot' ? 'bot' : 'user');
+    d.textContent = m.text;
+    convEl.appendChild(d);
+  });
+  convEl.scrollTop = convEl.scrollHeight;
+}
+
+function botRespond(text) {
+  text = text.trim();
+  if(!text) return "Lütfen bir şey yazın.";
+
+  // isim alma
+  const nameMatch = text.match(/\b(adım|benim adım|ben)\s+([A-Za-z0-9_-]{2,30})/i);
+  if(!name && nameMatch) {
+    name = nameMatch[2];
+    localStorage.setItem('mirai_name', name);
+    return `Tamam ${name}, seni hatırlayacağım.`;
+  }
+
+  // selam
+  if(/^(merhaba|selam|hi|hello)/i.test(text)) return `Selam${name ? ' '+name : ''}. Nasılsınız?`;
+
+  // matematik (basit)
+  const m = text.match(/(\d+)\s*([+\-*/x×])\s*(\d+)/);
+  if(m){
+    const a = parseFloat(m[1]), b = parseFloat(m[3]);
+    let res;
+    switch(m[2]){
+      case '+': res = a + b; break;
+      case '-': res = a - b; break;
+      case '*': case 'x': case '×': res = a * b; break;
+      case '/': res = b === 0 ? 'Hata: 0 ile bölünemez' : a / b; break;
+      default: res = 'Hesaplanamadı';
+    }
+    return `${a} ${m[2]} ${b} = ${res}`;
+  }
+
+  // basit bilgi sorguları
+  if(/bugün tarih|tarih/i.test(text)) return new Date().toLocaleDateString();
+  if(/saat/i.test(text)) return new Date().toLocaleTimeString();
+
+  // hafıza sıfırlama
+  if(/hafıza sıfırla|unut/i.test(text)){
+    name = ''; conversation = [{from:'bot', text:'Hafıza temizlendi. Merhaba!'}];
+    localStorage.removeItem('mirai_name');
+    persist();
+    return 'Hafızam temizlendi.';
+  }
+
+  // mantıklı cevaplar (önceden tanımlı örnekler)
+  const replies = [
+    'Bunu mantıklı bir şekilde açıklayayım...',
+    'Şu şekilde düşünebilirsin...',
+    'Verilen bilgiler ışığında, en uygun cevap şudur...',
+    'Bu konu hakkında söyleyebileceğim mantıklı şey şudur:',
+    'Buna göre şöyle bir çözüm üretebilirsin...'
+  ];
+  return replies[Math.floor(Math.random() * replies.length)];
+}
+
+function send() {
+  const text = inputEl.value;
+  if(!text) return;
+  conversation.push({from:'user', text});
+  inputEl.value = '';
+  renderConversation();
+  setTimeout(()=>{
+    const reply = botRespond(text);
+    conversation.push({from:'bot', text:reply});
+    renderConversation();
+    persist();
+  }, 200 + Math.random() * 400);
+}
+
+sendBtn.addEventListener('click', send);
+inputEl.addEventListener('keydown', e=>{
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); }
+});
+
+renderConversation();
+</script>
+</body>
+</html>
